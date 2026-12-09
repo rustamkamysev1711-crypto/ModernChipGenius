@@ -164,7 +164,7 @@ class SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER(ctypes.Structure):
 
 def is_admin():
     try:
-        return ctypes.windll.shell32.IsUserAnAdmin()
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except Exception:
         return False
 
@@ -270,5 +270,4 @@ def probe_smi(handle, product_rev, nand_db):
 def query_lowlevel_device(physical_drive_path, vid, pid, nand_db):
     if not physical_drive_path:
         return {"error": "Физический диск не привязан."}
-    kernel32 = ctypes.windll.kernel32
-    kernel32.CreateFileW.restype = wintypes.HANDLE
+    if not is_admin():
