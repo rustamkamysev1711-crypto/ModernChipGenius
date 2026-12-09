@@ -19,7 +19,27 @@ jobs:
           Set-MpPreference -DisableRealtimeMonitoring $true
           python -m pip install --upgrade pip
           pip install wmi pywin32 pyinstaller
-          python -c 'code = open("chip_genius.py", encoding="utf-8").read().split("if __name__")[0]; open("chip_genius.py", "w", encoding="utf-8").write(code + "\nif __name__ == \"__main__\":\n    root = tk.Tk()\n    app = ModernChipGenius(root)\n    root.mainloop()\n")'
+          @"
+          import pathlib
+          p = pathlib.Path("chip_genius.py")
+          text = p.read_text(encoding="utf-8")
+          head = text.split("def export_json")[0]
+          tail = '''def export_json(self):
+                  if not self.devices_data:
+                      return
+                  path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON files", "*.json")], title="Save")
+                  if path:
+                      with open(path, "w", encoding="utf-8") as f:
+                          json.dump(self.devices_data, f, ensure_ascii=False, indent=4)
+
+          if __name__ == "__main__":
+              root = tk.Tk()
+              app = ModernChipGenius(root)
+              root.mainloop()
+          '''
+          p.write_text(head + tail, encoding="utf-8")
+          "@ | Out-File -FilePath fix.py -Encoding utf8
+          python fix.py
           pyinstaller --noconsole --onedir --hidden-import=win32timezone --name="ModernChipGenius" chip_genius.py
           @"
           [Setup]
