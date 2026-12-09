@@ -10,7 +10,6 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 import urllib.request
 import wmi
 
-# Включаем High-DPI для четкого интерфейса на 2K/4K мониторах
 try:
   ctypes.windll.shcore.SetProcessDpiAwareness(1)
 except Exception:
@@ -26,7 +25,6 @@ def get_app_dir():
 DB_FILENAME = os.path.join(get_app_dir(), "usb_ids.json")
 USB_IDS_URL = "http://linux-usb.org"
 
-# База контроллеров и утилит для прошивки (MPTool)
 MPTOOLS_DB = {
     "13FE": {
         "name": "Phison Electronics",
@@ -128,9 +126,6 @@ DEFAULT_DATABASE = {
     },
 }
 
-# =====================================================================
-# НИЗКОУРОВНЕВЫЙ МОДУЛЬ WINDOWS API (SCSI & VENDOR-SPECIFIC PASS-THROUGH)
-# =====================================================================
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
 FILE_SHARE_READ = 0x00000001
@@ -211,14 +206,12 @@ def send_raw_cdb(handle, cdb_bytes, transfer_len=512, timeout=5):
 
 
 def decode_flash_id(fid_bytes, nand_db):
-  """Расшифровывает 6-8 байт Flash ID (производитель, техпроцесс, тип ячейки)."""
   if not fid_bytes or all(b == 0x00 or b == 0xFF for b in fid_bytes[:4]):
     return None
 
   maker_hex = f"{fid_bytes[0]:02X}"
-  maker_name = nand_db.get(maker_hex, f"Неизвестный ({maker_hex}h)")
+  maker_name = nand_db.get(maker_hex, f"Unknown ({maker_hex}h)")
 
-  # Определяем тип памяти по битам 3-го байта (стандарт JEDEC/ONFI для NAND)
   cell_byte = fid_bytes[2] if len(fid_bytes) > 2 else 0
   cell_bits = (cell_byte >> 2) & 0x03
   cell_types = {0: "SLC", 1: "MLC", 2: "TLC (3D/2D)", 3: "QLC / 3D NAND"}
@@ -233,7 +226,6 @@ def decode_flash_id(fid_bytes, nand_db):
 
 
 def recommend_mptool(vid, detected_chip_str):
-  """Подбирает программу для прошивки и восстановления флешки."""
   vendor_entry = MPTOOLS_DB.get(vid)
   if not vendor_entry:
     return "Определите контроллер по VID/PID на сайте usbdev.ru или flashboot.ru"
@@ -271,7 +263,6 @@ def query_lowlevel_device(physical_drive_path, vid, pid, nand_db):
     }
 
   try:
-    # 1. Стандартный SCSI INQUIRY (0x12)
     inq_raw = send_raw_cdb(handle, [0x12, 0x00, 0x00, 0x00, 96, 0x00], 96)
     if not inq_raw:
       return {"error": "Контроллер не ответил на стандартный SCSI INQUIRY."}
@@ -298,4 +289,22 @@ def query_lowlevel_device(physical_drive_path, vid, pid, nand_db):
         "vendor_probe": None,
     }
 
-    # 2. Фирменные команды PHISON (VID: 13FE или OEM на базе Phison)
+    if vid == "13FE" or "PHISON" in vendor_id.upper():
+      phison_raw = send_raw_cdb(
+          handle, [0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512
+      )
+      if phison_raw:
+        chip_id_word = (
+            (phison_raw[0x90] << 8) | phison_raw[0x91]
+            if len(phison_raw) > 0x92
+            else 0
+        )
+        chip_ascii_search = re.search(
+            rb"(PS2251-[0-9A-Z]{2}|2251-[0-9A-Z]{2}|230[0-9])", phison_raw
+        )
+
+        if chip_ascii_search:
+          ctrl_name = chip_ascii_search.group(1).decode("ascii")
+          if not ctrl_name.startswith("PS"):
+            ctrl_name = "PS" + ctrl_name
+        elif chip_id_word != 0:
