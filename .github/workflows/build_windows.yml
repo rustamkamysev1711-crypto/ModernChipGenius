@@ -14,12 +14,12 @@ jobs:
         with:
           python-version: '3.11'
           architecture: 'x64'
-      - name: Auto-Fix & Build
+      - name: Fix Tail & Build
         run: |
           Set-MpPreference -DisableRealtimeMonitoring $true
           python -m pip install --upgrade pip
-          pip install wmi pywin32 pyinstaller autopep8
-          autopep8 --in-place --aggressive --aggressive chip_genius.py
+          pip install wmi pywin32 pyinstaller
+          python -c 'code = open("chip_genius.py", encoding="utf-8").read().split("if __name__")[0]; open("chip_genius.py", "w", encoding="utf-8").write(code + "\nif __name__ == \"__main__\":\n    root = tk.Tk()\n    app = ModernChipGenius(root)\n    root.mainloop()\n")'
           pyinstaller --noconsole --onedir --hidden-import=win32timezone --name="ModernChipGenius" chip_genius.py
           @"
           [Setup]
