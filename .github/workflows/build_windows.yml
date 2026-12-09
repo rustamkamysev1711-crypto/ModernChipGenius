@@ -27,4 +27,4 @@ jobs:
           name: ModernChipGenius-Windows-x64-v5
           path: |
             dist/ModernChipGenius/*
-            Output/ModernChipGenius_Setup_v3.0.exe
+            Output/ModernChipGenius_Setup_v5.0.exe
