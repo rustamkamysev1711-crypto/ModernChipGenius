@@ -14,16 +14,74 @@ jobs:
         with:
           python-version: '3.11'
           architecture: 'x64'
-      - name: Clean Build
+      - name: Build Clean App
         run: |
           Set-MpPreference -DisableRealtimeMonitoring $true
           python -m pip install --upgrade pip
           pip install wmi pywin32 pyinstaller
           @"
-          import pathlib
+          import pathlib, re
           p = pathlib.Path("chip_genius.py")
-          head = p.read_text(encoding="utf-8").split("def on_select_device")[0]
-          tail = '''def on_select_device(self, event):
+          head = p.read_text(encoding="utf-8").split("def format_report")[0]
+          tail = '''def format_report(self, info):
+                  lines = [
+                      f"Описание устройства   : {info['Name']}",
+                      f"Статус в Windows      : {info['Status']}",
+                      f"PnP Device ID         : {info['DeviceID']}",
+                      "=" * 74,
+                      f"USB Vendor ID (VID)   : {info['VID']} ({info['Vendor']})",
+                      f"USB Product ID (PID)  : {info['PID']}",
+                      f"Серийный номер        : {info['SerialNumber']}",
+                      f"Контроллер (Chip)     : {info['ControllerFinal']}",
+                  ]
+                  if info["DiskInfo"]:
+                      d = info["DiskInfo"]
+                      size_str = f"{d['size_gb']} ГБ" if d["size_gb"] > 0 else "0 ГБ (Требуется прошивка)"
+                      lines.extend([
+                          "=" * 74,
+                          f"Физический диск       : {d['device_id']}",
+                          f"Модель в системе      : {d['model']}",
+                          f"Доступный объем       : {size_str} (Разделов: {d['partitions']})",
+                          f"Версия прошивки (WMI) : {d['firmware']}",
+                      ])
+                  if info["LowLevel"]:
+                      s = info["LowLevel"]
+                      lines.append("=" * 74)
+                      lines.append("[НИЗКОУРОВНЕВЫЕ ДАННЫЕ КОНТРОЛЛЕРА И ПАМЯТИ]")
+                      if "error" in s:
+                          lines.append(f"Статус опроса         : {s['error']}")
+                      else:
+                          lines.extend([
+                              f"SCSI Vendor / Product : '{s['scsi_vendor']}' / '{s['scsi_product']}'",
+                              f"Ревизия прошивки      : '{s['scsi_rev']}' ({s['removable']})",
+                              f"Vendor-Specific ASCII : {s['vendor_specific_ascii']}",
+                          ])
+                          flash = s.get("flash_info")
+                          if flash:
+                              lines.extend([
+                                  "-" * 74,
+                                  f"Микросхема памяти     : {flash['maker']} ({flash['cell_type']})",
+                                  f"Flash ID (FID)        : {flash['fid_hex']}",
+                              ])
+                          else:
+                              lines.append("Микросхема памяти     : Не отдана контроллером")
+                          if s.get("vendor_probe"):
+                              vp = s["vendor_probe"]
+                              lines.append("-" * 74)
+                              lines.append(f"Протокол опроса       : {vp['protocol']}")
+                              if "internal_fw" in vp:
+                                  lines.append(f"Внутренняя прошивка   : {vp['internal_fw']}")
+                              if "bridge_target_serial" in vp:
+                                  lines.append(f"Серийный № за мостом  : {vp['bridge_target_serial']}")
+                              lines.append(f"Сырой дамп (32 байта) : {vp['raw_dump']}")
+                  lines.extend([
+                      "=" * 74,
+                      "[РЕКОМЕНДУЕМАЯ ПРОГРАММА ДЛЯ ПРОШИВКИ И ВОССТАНОВЛЕНИЯ]",
+                      f"Утилита (MPTool)      : {info['MPToolAdvice']}",
+                  ])
+                  return "\\n".join(lines)
+
+              def on_select_device(self, event):
                   selected = self.tree.selection()
                   if not selected:
                       return
@@ -37,7 +95,7 @@ jobs:
                   if text:
                       self.root.clipboard_clear()
                       self.root.clipboard_append(text)
-                      messagebox.showinfo("OK", "Copied!")
+                      messagebox.showinfo("Готово", "Отчет скопирован!")
 
               def export_json(self):
                   if not self.devices_data:
