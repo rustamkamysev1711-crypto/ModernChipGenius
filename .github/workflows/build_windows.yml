@@ -14,13 +14,46 @@ jobs:
         with:
           python-version: '3.11'
           architecture: 'x64'
-      - name: Disable Defender & Build
+      - name: Auto-Fix & Build
         run: |
           Set-MpPreference -DisableRealtimeMonitoring $true
           python -m pip install --upgrade pip
-          pip install wmi pywin32 pyinstaller
+          pip install wmi pywin32 pyinstaller autopep8
+          autopep8 --in-place --aggressive --aggressive chip_genius.py
           pyinstaller --noconsole --onedir --hidden-import=win32timezone --name="ModernChipGenius" chip_genius.py
-          choco install innosetup -y
+          @"
+          [Setup]
+          AppName=Modern ChipGenius
+          AppVersion=5.0.0
+          DefaultDirName={autopf}\ModernChipGenius
+          DefaultGroupName=Modern ChipGenius
+          OutputDir=Output
+          OutputBaseFilename=ModernChipGenius_Setup_v5.0
+          Compression=lzma2/max
+          SolidCompression=yes
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          WizardStyle=modern
+
+          [Languages]
+          Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+          [Tasks]
+          Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+          [Files]
+          Source: "dist\ModernChipGenius\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Dirs]
+          Name: "{app}"; Permissions: users-modify
+
+          [Icons]
+          Name: "{group}\Modern ChipGenius"; Filename: "{app}\ModernChipGenius.exe"
+          Name: "{autodesktop}\Modern ChipGenius"; Filename: "{app}\ModernChipGenius.exe"; Tasks: desktopicon
+
+          [Run]
+          Filename: "{app}\ModernChipGenius.exe"; Description: "{cm:LaunchProgram,Modern ChipGenius}"; Flags: nowait postinstall skipifsilent
+          "@ | Out-File -FilePath installer.iss -Encoding utf8
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
       - uses: actions/upload-artifact@v4
         with:
