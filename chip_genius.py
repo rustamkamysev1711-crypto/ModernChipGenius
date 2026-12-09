@@ -11,15 +11,15 @@ import urllib.request
 import wmi
 
 try:
-  ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
 except Exception:
-  pass
+    pass
 
 
 def get_app_dir():
-  if getattr(sys, "frozen", False):
-    return os.path.dirname(sys.executable)
-  return os.path.dirname(os.path.abspath(__file__))
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.abspath(__file__))
 
 
 DB_FILENAME = os.path.join(get_app_dir(), "usb_ids.json")
@@ -137,174 +137,138 @@ SCSI_IOCTL_DATA_IN = 1
 
 
 class SCSI_PASS_THROUGH_DIRECT(ctypes.Structure):
-  _fields_ = [
-      ("Length", wintypes.USHORT),
-      ("ScsiStatus", ctypes.c_ubyte),
-      ("PathId", ctypes.c_ubyte),
-      ("TargetId", ctypes.c_ubyte),
-      ("Lun", ctypes.c_ubyte),
-      ("CdbLength", ctypes.c_ubyte),
-      ("SenseInfoLength", ctypes.c_ubyte),
-      ("DataIn", ctypes.c_ubyte),
-      ("DataTransferLength", wintypes.ULONG),
-      ("TimeOutValue", wintypes.ULONG),
-      ("DataBuffer", ctypes.c_void_p),
-      ("SenseInfoOffset", wintypes.ULONG),
-      ("Cdb", ctypes.c_ubyte * 16),
-  ]
+    _fields_ = [
+        ("Length", wintypes.USHORT),
+        ("ScsiStatus", ctypes.c_ubyte),
+        ("PathId", ctypes.c_ubyte),
+        ("TargetId", ctypes.c_ubyte),
+        ("Lun", ctypes.c_ubyte),
+        ("CdbLength", ctypes.c_ubyte),
+        ("SenseInfoLength", ctypes.c_ubyte),
+        ("DataIn", ctypes.c_ubyte),
+        ("DataTransferLength", wintypes.ULONG),
+        ("TimeOutValue", wintypes.ULONG),
+        ("DataBuffer", ctypes.c_void_p),
+        ("SenseInfoOffset", wintypes.ULONG),
+        ("Cdb", ctypes.c_ubyte * 16),
+    ]
 
 
 class SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER(ctypes.Structure):
-  _fields_ = [
-      ("spt", SCSI_PASS_THROUGH_DIRECT),
-      ("Filler", wintypes.ULONG),
-      ("ucSenseBuf", ctypes.c_ubyte * 32),
-  ]
+    _fields_ = [
+        ("spt", SCSI_PASS_THROUGH_DIRECT),
+        ("Filler", wintypes.ULONG),
+        ("ucSenseBuf", ctypes.c_ubyte * 32),
+    ]
 
 
 def is_admin():
-  try:
-    return ctypes.windll.shell32.IsUserAnAdmin()
-  except Exception:
-    return False
+    try:
+        return ctypes.windll.shell32.IsUserAnAdmin()
+    except Exception:
+        return False
 
 
 def send_raw_cdb(handle, cdb_bytes, transfer_len=512, timeout=5):
-  kernel32 = ctypes.windll.kernel32
-  data_buffer = ctypes.create_string_buffer(transfer_len)
+    kernel32 = ctypes.windll.kernel32
+    data_buffer = ctypes.create_string_buffer(transfer_len)
+    sptwb = SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER()
+    sptwb.spt.Length = ctypes.sizeof(SCSI_PASS_THROUGH_DIRECT)
+    sptwb.spt.CdbLength = len(cdb_bytes)
+    sptwb.spt.SenseInfoLength = 32
+    sptwb.spt.DataIn = SCSI_IOCTL_DATA_IN
+    sptwb.spt.DataTransferLength = transfer_len
+    sptwb.spt.TimeOutValue = timeout
+    sptwb.spt.DataBuffer = ctypes.addressof(data_buffer)
+    sptwb.spt.SenseInfoOffset = SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER.ucSenseBuf.offset
 
-  sptwb = SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER()
-  sptwb.spt.Length = ctypes.sizeof(SCSI_PASS_THROUGH_DIRECT)
-  sptwb.spt.CdbLength = len(cdb_bytes)
-  sptwb.spt.SenseInfoLength = 32
-  sptwb.spt.DataIn = SCSI_IOCTL_DATA_IN
-  sptwb.spt.DataTransferLength = transfer_len
-  sptwb.spt.TimeOutValue = timeout
-  sptwb.spt.DataBuffer = ctypes.addressof(data_buffer)
-  sptwb.spt.SenseInfoOffset = (
-      SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER.ucSenseBuf.offset
-  )
+    for i, b in enumerate(cdb_bytes[:16]):
+        sptwb.spt.Cdb[i] = b
 
-  for i, b in enumerate(cdb_bytes[:16]):
-    sptwb.spt.Cdb[i] = b
-
-  bytes_returned = wintypes.DWORD(0)
-  status = kernel32.DeviceIoControl(
-      handle,
-      IOCTL_SCSI_PASS_THROUGH_DIRECT,
-      ctypes.byref(sptwb),
-      ctypes.sizeof(sptwb),
-      ctypes.byref(sptwb),
-      ctypes.sizeof(sptwb),
-      ctypes.byref(bytes_returned),
-      None,
-  )
-
-  if not status or sptwb.spt.ScsiStatus != 0:
-    return None
-  return data_buffer.raw
+    bytes_returned = wintypes.DWORD(0)
+    status = kernel32.DeviceIoControl(
+        handle,
+        IOCTL_SCSI_PASS_THROUGH_DIRECT,
+        ctypes.byref(sptwb),
+        ctypes.sizeof(sptwb),
+        ctypes.byref(sptwb),
+        ctypes.sizeof(sptwb),
+        ctypes.byref(bytes_returned),
+        None,
+    )
+    if not status or sptwb.spt.ScsiStatus != 0:
+        return None
+    return data_buffer.raw
 
 
 def decode_flash_id(fid_bytes, nand_db):
-  if not fid_bytes or all(b == 0x00 or b == 0xFF for b in fid_bytes[:4]):
-    return None
-
-  maker_hex = f"{fid_bytes[0]:02X}"
-  maker_name = nand_db.get(maker_hex, f"Unknown ({maker_hex}h)")
-
-  cell_byte = fid_bytes[2] if len(fid_bytes) > 2 else 0
-  cell_bits = (cell_byte >> 2) & 0x03
-  cell_types = {0: "SLC", 1: "MLC", 2: "TLC (3D/2D)", 3: "QLC / 3D NAND"}
-  cell_str = cell_types.get(cell_bits, "NAND")
-
-  fid_hex = " ".join(f"{b:02X}" for b in fid_bytes[:6])
-  return {
-      "fid_hex": fid_hex,
-      "maker": maker_name,
-      "cell_type": cell_str,
-  }
+    if not fid_bytes or all(b == 0x00 or b == 0xFF for b in fid_bytes[:4]):
+        return None
+    maker_hex = f"{fid_bytes[0]:02X}"
+    maker_name = nand_db.get(maker_hex, f"Unknown ({maker_hex}h)")
+    cell_byte = fid_bytes[2] if len(fid_bytes) > 2 else 0
+    cell_bits = (cell_byte >> 2) & 0x03
+    cell_types = {0: "SLC", 1: "MLC", 2: "TLC (3D/2D)", 3: "QLC / 3D NAND"}
+    cell_str = cell_types.get(cell_bits, "NAND")
+    fid_hex = " ".join(f"{b:02X}" for b in fid_bytes[:6])
+    return {"fid_hex": fid_hex, "maker": maker_name, "cell_type": cell_str}
 
 
 def recommend_mptool(vid, detected_chip_str):
-  vendor_entry = MPTOOLS_DB.get(vid)
-  if not vendor_entry:
-    return "Определите контроллер по VID/PID на сайте usbdev.ru или flashboot.ru"
+    vendor_entry = MPTOOLS_DB.get(vid)
+    if not vendor_entry:
+        return "Определите контроллер по VID/PID на сайте usbdev.ru или flashboot.ru"
+    chip_upper = (detected_chip_str or "").upper()
+    for chip_key, tool_name in vendor_entry.get("chips", {}).items():
+        if chip_key in chip_upper:
+            return tool_name
+    return vendor_entry["default_tool"]
 
-  chip_upper = (detected_chip_str or "").upper()
-  for chip_key, tool_name in vendor_entry.get("chips", {}).items():
-    if chip_key in chip_upper:
-      return tool_name
 
-  return vendor_entry["default_tool"]
+def probe_phison(handle, product_rev, nand_db):
+    phison_raw = send_raw_cdb(handle, [0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
+    if not phison_raw:
+        return None, None, None
+    chip_id_word = ((phison_raw[0x90] << 8) | phison_raw[0x91]) if len(phison_raw) > 0x92 else 0
+    chip_ascii = re.search(rb"(PS2251-[0-9A-Z]{2}|2251-[0-9A-Z]{2}|230[0-9])", phison_raw)
+    if chip_ascii:
+        ctrl_name = chip_ascii.group(1).decode("ascii")
+        if not ctrl_name.startswith("PS"):
+            ctrl_name = "PS" + ctrl_name
+    elif chip_id_word != 0:
+        ctrl_name = f"Phison PS{chip_id_word:04X}"
+    else:
+        ctrl_name = f"Phison (Rev: {product_rev})"
+    mode_byte = phison_raw[0xA0] if len(phison_raw) > 0xA0 else 0
+    mode_str = "Boot / ISP Mode (требуется прошивка)" if mode_byte in (0x01, 0xA5) else "Normal Mode"
+    flash_decoded = decode_flash_id(phison_raw[0:8], nand_db)
+    if not flash_decoded and len(phison_raw) > 0x20:
+        flash_decoded = decode_flash_id(phison_raw[0x10:0x18], nand_db)
+    fw_ver = f"{phison_raw[0x94]:02X}.{phison_raw[0x95]:02X}.{phison_raw[0x96]:02X}" if len(phison_raw) > 0x96 else product_rev
+    probe = {
+        "protocol": "Phison Vendor-Specific (CDB 0x06 0x05)",
+        "internal_fw": fw_ver,
+        "raw_dump": " ".join(f"{b:02X}" for b in phison_raw[:32]),
+    }
+    return f"{ctrl_name} [{mode_str}]", flash_decoded, probe
+
+
+def probe_smi(handle, product_rev, nand_db):
+    smi_raw = send_raw_cdb(handle, [0xF0, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
+    if not smi_raw:
+        return None, None, None
+    chip_match = re.search(rb"(SM32[0-9A-Z]{2,6})", smi_raw)
+    ctrl_name = chip_match.group(1).decode("ascii") if chip_match else f"Silicon Motion (Rev: {product_rev})"
+    flash_decoded = decode_flash_id(smi_raw[0:8], nand_db)
+    probe = {
+        "protocol": "Silicon Motion Vendor-Specific (CDB 0xF0 0x20)",
+        "raw_dump": " ".join(f"{b:02X}" for b in smi_raw[:32]),
+    }
+    return ctrl_name, flash_decoded, probe
 
 
 def query_lowlevel_device(physical_drive_path, vid, pid, nand_db):
-  if not physical_drive_path:
-    return {
-        "error": "Физический диск не привязан (возможно, это не накопитель)."
-    }
-
-  kernel32 = ctypes.windll.kernel32
-  kernel32.CreateFileW.restype = wintypes.HANDLE
-
-  handle = kernel32.CreateFileW(
-      physical_drive_path,
-      GENERIC_READ | GENERIC_WRITE,
-      FILE_SHARE_READ | FILE_SHARE_WRITE,
-      None,
-      OPEN_EXISTING,
-      0,
-      None,
-  )
-
-  if handle == INVALID_HANDLE_VALUE or handle == 0xFFFFFFFFFFFFFFFF:
-    return {
-        "error": f"Нет доступа к {physical_drive_path} (Код: {ctypes.GetLastError()}). Запустите от имени Администратора."
-    }
-
-  try:
-    inq_raw = send_raw_cdb(handle, [0x12, 0x00, 0x00, 0x00, 96, 0x00], 96)
-    if not inq_raw:
-      return {"error": "Контроллер не ответил на стандартный SCSI INQUIRY."}
-
-    removable = bool((inq_raw[1] >> 7) & 1)
-    scsi_version = inq_raw[2]
-    vendor_id = inq_raw[8:16].decode("ascii", errors="replace").strip()
-    product_id = inq_raw[16:32].decode("ascii", errors="replace").strip()
-    product_rev = inq_raw[32:36].decode("ascii", errors="replace").strip()
-    vs_bytes = inq_raw[36:56]
-
-    result = {
-        "scsi_vendor": vendor_id,
-        "scsi_product": product_id,
-        "scsi_rev": product_rev,
-        "removable": "Да (Removable)" if removable else "Нет (Fixed / Bridge)",
-        "scsi_version": f"SPC-{scsi_version}",
-        "vendor_specific_ascii": "".join(
-            chr(b) if 32 <= b <= 126 else "." for b in vs_bytes
-        ),
-        "vendor_specific_hex": " ".join(f"{b:02X}" for b in vs_bytes[:16]),
-        "detected_controller": None,
-        "flash_info": None,
-        "vendor_probe": None,
-    }
-
-    if vid == "13FE" or "PHISON" in vendor_id.upper():
-      phison_raw = send_raw_cdb(
-          handle, [0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512
-      )
-      if phison_raw:
-        chip_id_word = (
-            (phison_raw[0x90] << 8) | phison_raw[0x91]
-            if len(phison_raw) > 0x92
-            else 0
-        )
-        chip_ascii_search = re.search(
-            rb"(PS2251-[0-9A-Z]{2}|2251-[0-9A-Z]{2}|230[0-9])", phison_raw
-        )
-
-        if chip_ascii_search:
-          ctrl_name = chip_ascii_search.group(1).decode("ascii")
-          if not ctrl_name.startswith("PS"):
-            ctrl_name = "PS" + ctrl_name
-        elif chip_id_word != 0:
+    if not physical_drive_path:
+        return {"error": "Физический диск не привязан."}
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateFileW.restype = wintypes.HANDLE
