@@ -27,61 +27,40 @@ USB_IDS_URL = "http://linux-usb.org"
 
 MPTOOLS_DB = {
     "13FE": {
-        "name": "Phison Electronics",
-        "default_tool": "Phison MPALL / Phison ST-Tool / Phison Format & Restore",
-        "chips": {
-            "2251-07": "Phison MPALL v3.72.0B / v5.03.0A (или ST-Tool v3.71+)",
-            "2251-09": "Phison ST-Tool v3.80+ / UPtool v2.093",
-            "2251-67": "Phison MPALL v3.63.0C / UPtool v2.070",
-            "2251-68": "Phison MPALL v3.72.0B / UPtool v2.092",
-            "2251-70": "Phison ST-Tool v3.78+ / Phison Format & Restore v3.21",
-            "2307": "Phison ST-Tool v3.71 / Phison MPALL v5.03.0A",
-            "2309": "Phison ST-Tool v3.81+ / Phison Format & Restore",
-        },
+        "default": "Phison MPALL / Phison ST-Tool / Phison Format & Restore",
+        "2251-07": "Phison MPALL v3.72.0B / v5.03.0A (или ST-Tool v3.71+)",
+        "2251-09": "Phison ST-Tool v3.80+ / UPtool v2.093",
+        "2251-67": "Phison MPALL v3.63.0C / UPtool v2.070",
+        "2251-68": "Phison MPALL v3.72.0B / UPtool v2.092",
+        "2251-70": "Phison ST-Tool v3.78+ / Phison Format & Restore v3.21",
+        "2307": "Phison ST-Tool v3.71 / Phison MPALL v5.03.0A",
+        "2309": "Phison ST-Tool v3.81+ / Phison Format & Restore",
     },
     "090C": {
-        "name": "Silicon Motion (SMI)",
-        "default_tool": "SMI MPTool / Dyna Mass Storage Production Tool",
-        "chips": {
-            "SM3255": "SMI MPTool V2.03.58 / V2.5.27",
-            "SM3257": "SMI MPTool V2.5.42 / V2.5.54 (Star_SM3257ENAA/ENLT)",
-            "SM3267": "SMI MPTool V2.5.62+ / Dyna MPTool",
-            "SM3268": "SMI MPTool Q0118 / S0418+",
-            "SM3281": "SMI MPTool U0518 / V1227+",
-        },
+        "default": "SMI MPTool / Dyna Mass Storage Production Tool",
+        "SM3255": "SMI MPTool V2.03.58 / V2.5.27",
+        "SM3257": "SMI MPTool V2.5.42 / V2.5.54 (Star_SM3257ENAA/ENLT)",
+        "SM3267": "SMI MPTool V2.5.62+ / Dyna MPTool",
+        "SM3268": "SMI MPTool Q0118 / S0418+",
+        "SM3281": "SMI MPTool U0518 / V1227+",
     },
     "058F": {
-        "name": "Alcor Micro",
-        "default_tool": "AlcorMP (14.x / 17.x / 19.x) / AlcorDSMP",
-        "chips": {
-            "AU6989": "AlcorMP UFD v14.08.12 / v16.11.01",
-            "AU6998": "AlcorMP UFD v15.09.15 / AlcorDSMP",
-        },
+        "default": "AlcorMP (14.x / 17.x / 19.x) / AlcorDSMP",
     },
     "1F75": {
-        "name": "Innostor Technology",
-        "default_tool": "Innostor MPTool (903 / 916 / 917 / 918)",
-        "chips": {},
+        "default": "Innostor MPTool (903 / 916 / 917 / 918)",
     },
     "1E3D": {
-        "name": "Chipsbank Microelectronics",
-        "default_tool": "Chipsbank APTool / CBM209X UMPTool",
-        "chips": {},
+        "default": "Chipsbank APTool / CBM209X UMPTool",
     },
     "0BDA": {
-        "name": "Realtek (USB-NVMe/SATA Bridge)",
-        "default_tool": "Realtek UMPtool / RTL9210 Firmware Updater",
-        "chips": {},
+        "default": "Realtek UMPtool / RTL9210 Firmware Updater",
     },
     "152D": {
-        "name": "JMicron (USB-NVMe/SATA Bridge)",
-        "default_tool": "JMicron JMS583/JMS578 FW Update Tool",
-        "chips": {},
+        "default": "JMicron JMS583/JMS578 FW Update Tool",
     },
     "174C": {
-        "name": "ASMedia (USB-NVMe Bridge)",
-        "default_tool": "ASMedia ASM2362/ASM2364 MPTool",
-        "chips": {},
+        "default": "ASMedia ASM2362/ASM2364 MPTool",
     },
 }
 
@@ -108,7 +87,6 @@ DEFAULT_DATABASE = {
         "090C:1000": "Silicon Motion SM3257 / SM3267 / SM3281",
         "090C:3000": "Silicon Motion SM3255AA / SM3257ENLT (ISP/Boot Mode)",
         "058F:6387": "Alcor AU6989SN / AU6998SN",
-        "058F:1234": "Alcor Flash Disk (Boot/ISP Mode)",
         "0BDA:9210": "Realtek RTL9210 / RTL9210B (USB 3.2 to NVMe/SATA Bridge)",
         "152D:0583": "JMicron JMS583 (USB 3.1 Gen2 to NVMe Bridge)",
         "174C:2362": "ASMedia ASM2362 (USB 3.1 Gen2 to NVMe Bridge)",
@@ -169,7 +147,7 @@ def is_admin():
         return False
 
 
-def send_raw_cdb(handle, cdb_bytes, transfer_len=512, timeout=5):
+def send_raw_cdb(handle, cdb_bytes, transfer_len=512):
     kernel32 = ctypes.windll.kernel32
     data_buffer = ctypes.create_string_buffer(transfer_len)
     sptwb = SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER()
@@ -178,7 +156,7 @@ def send_raw_cdb(handle, cdb_bytes, transfer_len=512, timeout=5):
     sptwb.spt.SenseInfoLength = 32
     sptwb.spt.DataIn = SCSI_IOCTL_DATA_IN
     sptwb.spt.DataTransferLength = transfer_len
-    sptwb.spt.TimeOutValue = timeout
+    sptwb.spt.TimeOutValue = 5
     sptwb.spt.DataBuffer = ctypes.addressof(data_buffer)
     sptwb.spt.SenseInfoOffset = SCSI_PASS_THROUGH_DIRECT_WITH_BUFFER.ucSenseBuf.offset
 
@@ -214,60 +192,77 @@ def decode_flash_id(fid_bytes, nand_db):
     return {"fid_hex": fid_hex, "maker": maker_name, "cell_type": cell_str}
 
 
-def recommend_mptool(vid, detected_chip_str):
-    vendor_entry = MPTOOLS_DB.get(vid)
-    if not vendor_entry:
-        return "Определите контроллер по VID/PID на сайте usbdev.ru или flashboot.ru"
-    chip_upper = (detected_chip_str or "").upper()
-    for chip_key, tool_name in vendor_entry.get("chips", {}).items():
-        if chip_key in chip_upper:
-            return tool_name
-    return vendor_entry["default_tool"]
+def recommend_mptool(vid, chip_str):
+    entry = MPTOOLS_DB.get(vid)
+    if not entry:
+        return "Ищите утилиту по VID/PID на usbdev.ru или flashboot.ru"
+    upper_chip = (chip_str or "").upper()
+    for k, v in entry.items():
+        if k != "default" and k in upper_chip:
+            return v
+    return entry["default"]
 
 
-def probe_phison(handle, product_rev, nand_db):
-    phison_raw = send_raw_cdb(handle, [0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
-    if not phison_raw:
-        return None, None, None
-    chip_id_word = ((phison_raw[0x90] << 8) | phison_raw[0x91]) if len(phison_raw) > 0x92 else 0
-    chip_ascii = re.search(rb"(PS2251-[0-9A-Z]{2}|2251-[0-9A-Z]{2}|230[0-9])", phison_raw)
-    if chip_ascii:
-        ctrl_name = chip_ascii.group(1).decode("ascii")
-        if not ctrl_name.startswith("PS"):
-            ctrl_name = "PS" + ctrl_name
-    elif chip_id_word != 0:
-        ctrl_name = f"Phison PS{chip_id_word:04X}"
-    else:
-        ctrl_name = f"Phison (Rev: {product_rev})"
-    mode_byte = phison_raw[0xA0] if len(phison_raw) > 0xA0 else 0
-    mode_str = "Boot / ISP Mode (требуется прошивка)" if mode_byte in (0x01, 0xA5) else "Normal Mode"
-    flash_decoded = decode_flash_id(phison_raw[0:8], nand_db)
-    if not flash_decoded and len(phison_raw) > 0x20:
-        flash_decoded = decode_flash_id(phison_raw[0x10:0x18], nand_db)
-    fw_ver = f"{phison_raw[0x94]:02X}.{phison_raw[0x95]:02X}.{phison_raw[0x96]:02X}" if len(phison_raw) > 0x96 else product_rev
-    probe = {
-        "protocol": "Phison Vendor-Specific (CDB 0x06 0x05)",
-        "internal_fw": fw_ver,
-        "raw_dump": " ".join(f"{b:02X}" for b in phison_raw[:32]),
-    }
-    return f"{ctrl_name} [{mode_str}]", flash_decoded, probe
-
-
-def probe_smi(handle, product_rev, nand_db):
-    smi_raw = send_raw_cdb(handle, [0xF0, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
-    if not smi_raw:
-        return None, None, None
-    chip_match = re.search(rb"(SM32[0-9A-Z]{2,6})", smi_raw)
-    ctrl_name = chip_match.group(1).decode("ascii") if chip_match else f"Silicon Motion (Rev: {product_rev})"
-    flash_decoded = decode_flash_id(smi_raw[0:8], nand_db)
-    probe = {
-        "protocol": "Silicon Motion Vendor-Specific (CDB 0xF0 0x20)",
-        "raw_dump": " ".join(f"{b:02X}" for b in smi_raw[:32]),
-    }
-    return ctrl_name, flash_decoded, probe
-
-
-def query_lowlevel_device(physical_drive_path, vid, pid, nand_db):
-    if not physical_drive_path:
-        return {"error": "Физический диск не привязан."}
+def query_lowlevel(drive_path, vid, nand_db):
+    if not drive_path:
+        return {"error": "Диск не привязан."}
     if not is_admin():
+        return {"error": "Запустите программу от имени Администратора для чтения Flash ID и памяти NAND."}
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel32.CreateFileW(
+        drive_path,
+        GENERIC_READ | GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE,
+        None,
+        OPEN_EXISTING,
+        0,
+        None,
+    )
+    if handle == INVALID_HANDLE_VALUE or handle == 0xFFFFFFFFFFFFFFFF:
+        return {"error": f"Нет доступа к {drive_path} (Код: {ctypes.GetLastError()})."}
+    try:
+        inq = send_raw_cdb(handle, [0x12, 0x00, 0x00, 0x00, 96, 0x00], 96)
+        if not inq:
+            return {"error": "Устройство не ответило на SCSI INQUIRY."}
+        v_id = inq[8:16].decode("ascii", errors="replace").strip()
+        p_id = inq[16:32].decode("ascii", errors="replace").strip()
+        p_rev = inq[32:36].decode("ascii", errors="replace").strip()
+        vs_bytes = inq[36:56]
+        res = {
+            "scsi_vendor": v_id,
+            "scsi_product": p_id,
+            "scsi_rev": p_rev,
+            "vs_ascii": "".join(chr(b) if 32 <= b <= 126 else "." for b in vs_bytes),
+            "chip": None,
+            "flash": None,
+            "fw": None,
+            "dump": None,
+        }
+        if vid == "13FE" or "PHISON" in v_id.upper():
+            raw = send_raw_cdb(handle, [0x06, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
+            if raw:
+                m = re.search(rb"(PS2251-[0-9A-Z]{2}|2251-[0-9A-Z]{2}|230[0-9])", raw)
+                chip_name = m.group(1).decode("ascii") if m else f"Phison (Rev: {p_rev})"
+                if not chip_name.startswith("PS") and chip_name.startswith("22"):
+                    chip_name = "PS" + chip_name
+                mode = "Boot Mode" if (len(raw) > 0xA0 and raw[0xA0] in (0x01, 0xA5)) else "Normal Mode"
+                res["chip"] = f"{chip_name} [{mode}]"
+                res["flash"] = decode_flash_id(raw[0:8], nand_db) or decode_flash_id(raw[0x10:0x18], nand_db)
+                res["fw"] = f"{raw[0x94]:02X}.{raw[0x95]:02X}.{raw[0x96]:02X}" if len(raw) > 0x96 else p_rev
+                res["dump"] = " ".join(f"{b:02X}" for b in raw[:32])
+        elif vid == "090C":
+            raw = send_raw_cdb(handle, [0xF0, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 512)
+            if raw:
+                m = re.search(rb"(SM32[0-9A-Z]{2,6})", raw)
+                res["chip"] = m.group(1).decode("ascii") if m else f"SMI (Rev: {p_rev})"
+                res["flash"] = decode_flash_id(raw[0:8], nand_db)
+                res["dump"] = " ".join(f"{b:02X}" for b in raw[:32])
+        elif vid == "058F":
+            raw = send_raw_cdb(handle, [0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00], 512)
+            if raw:
+                res["chip"] = f"Alcor AU6989/AU6998 (Rev: {p_rev})"
+                res["flash"] = decode_flash_id(raw[0:8], nand_db)
+                res["dump"] = " ".join(f"{b:02X}" for b in raw[:32])
+        return res
+    finally:
