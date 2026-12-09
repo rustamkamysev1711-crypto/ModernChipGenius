@@ -22,8 +22,17 @@ jobs:
           @"
           import pathlib
           p = pathlib.Path("chip_genius.py")
-          head = p.read_text(encoding="utf-8").split("def copy_report")[0]
-          tail = '''def copy_report(self):
+          head = p.read_text(encoding="utf-8").split("def on_select_device")[0]
+          tail = '''def on_select_device(self, event):
+                  selected = self.tree.selection()
+                  if not selected:
+                      return
+                  index = self.tree.index(selected[0])
+                  info = self.devices_data[index]
+                  self.details_text.delete(1.0, tk.END)
+                  self.details_text.insert(tk.END, self.format_report(info))
+
+              def copy_report(self):
                   text = self.details_text.get(1.0, tk.END).strip()
                   if text:
                       self.root.clipboard_clear()
